@@ -78,11 +78,18 @@ function pmprolpv_allow_free_views_for_post( $post, $user_id = null ) {
 		return false;
 	}
 
+	if ( empty( $user_id ) ) {
+		$user_id = get_current_user_id();
+	}
+
 	/**
 	 * Filter whether LPV should allow free views for a given post.
 	 *
-	 * @param bool  $allow_free_views True if we want to allow free views for this post type, false otherwise.
-	 * @param WP_POST $post           The post to check.
+	 * @since TBD Added the $user_id parameter.
+	 *
+	 * @param bool    $allow_free_views True if we want to allow free views for this post type, false otherwise.
+	 * @param WP_POST $post             The post to check.
+	 * @param int     $user_id          The ID of the user. 0 for logged-out visitors.
 	 */
-	return apply_filters( 'pmprolpv_has_membership_access', true, $post );
+	return apply_filters( 'pmprolpv_has_membership_access', true, $post, (int) $user_id );
 }
