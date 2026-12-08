@@ -9,18 +9,36 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @since 1.0
  *
- * @param bool $has_access Whether the user has access to the post.
- * @param WP_Post $post    The post being checked.
+ * @param bool    $has_access Whether the user has access to the post.
+ * @param WP_Post $post       The post being checked.
+ * @param WP_User $user       The user being checked.
  * @return bool $has_access True if the user has access to the post.
  */
-function pmprolpv_has_membership_access_filter( $has_access, $post ) {
+function pmprolpv_has_membership_access_filter( $has_access, $post, $user = null ) {
+	// Free views are tracked in the visitor's browser, so don't grant them when checking another user (e.g. REST API,
+	// Member RSS). Checks with no user passed are treated as the current visitor, including logged-out contexts like cron.
+	// If no user is passed (e.g. this function was called directly), check the current user.
+	if ( null === $user ) {
+		$user_id = get_current_user_id();
+	} elseif ( is_object( $user ) && isset( $user->ID ) ) {
+		$user_id = (int) $user->ID;
+	} else {
+		// The user couldn't be found (e.g. an invalid user ID was checked).
+		return $has_access;
+	}
+	if ( get_current_user_id() !== $user_id ) {
+		return $has_access;
+	}
+
 	// Check if we want to allow free views for this post type.
-	if ( ! pmprolpv_allow_free_views_for_post( $post ) ) {
+	if ( ! pmprolpv_allow_free_views_for_post( $post, $user_id ) ) {
 		return $has_access;
 	}
 	return true;
 }
-add_filter( 'pmpro_has_membership_access_filter', 'pmprolpv_has_membership_access_filter', 10, 2 );
+// Run late, after other plugins' access filters. Otherwise a plugin that re-checks levels (e.g. the Approvals Add On)
+// can revoke the free view LPV grants. Use the pmprolpv_has_membership_access filter to opt posts out of free views.
+add_filter( 'pmpro_has_membership_access_filter', 'pmprolpv_has_membership_access_filter', 99, 3 );
 
 /**
  * Enqueue frontend script to restrict content when needed.
@@ -59,13 +77,18 @@ function pmprolpv_get_restriction_js() {
 	}
 
 	// Check if the user has access to the post.
-	// If they don't even when we are filtering to true, then another plugin is blocking access. Let them continue handling it.
+	// LPV's access filter runs late, so this is only false if access was blocked after LPV's filter ran
+	// (or if LPV's filter was unhooked). Let that code continue handling it.
 	if ( ! pmpro_has_membership_access( $post_id ) ) {
 		wp_send_json_success( '' );
 	}
 
 	// Unhook the LPV has_access filter to see if the user truly has access to this post.
-	remove_filter( 'pmpro_has_membership_access_filter', 'pmprolpv_has_membership_access_filter', 10, 2 );
+	// Remove it at its current priority, in case other code has moved it.
+	$priority = has_filter( 'pmpro_has_membership_access_filter', 'pmprolpv_has_membership_access_filter' );
+	if ( false !== $priority ) {
+		remove_filter( 'pmpro_has_membership_access_filter', 'pmprolpv_has_membership_access_filter', $priority );
+	}
 
 	// Check if the user has access to the post. If they do, then they don't need to use a LPV view to access this content.
 	if ( pmpro_has_membership_access( $post_id ) ) {
@@ -114,9 +137,8 @@ function pmprolpv_get_restriction_js() {
 	    }
 	}
 
-	// Get all of the user's current membership level IDs.
-	$user_levels    = pmpro_getMembershipLevelsForUser();
-	$user_level_ids = empty( $user_levels ) ? array( 0 ) : wp_list_pluck( $user_levels, 'ID' );
+	// Get the IDs of the levels whose view limits apply to the user.
+	$user_level_ids = pmprolpv_get_user_level_ids();
 
 	// Get the maximum remaining views for the user's membership levels.
 	$views_remaining = 0;

@@ -22,6 +22,7 @@ define( 'PMPROLPV_VERSION', '1.0.3' );
 require_once( PMPROLPV_DIR . '/includes/functions.php' ); // Common functions.
 require_once( PMPROLPV_DIR . '/includes/admin.php' ); // Settings page.
 require_once( PMPROLPV_DIR . '/includes/restriction.php' ); // Restricting content.
+require_once( PMPROLPV_DIR . '/includes/compatibility.php' ); // Compatibility with other Add Ons.
 require_once( PMPROLPV_DIR . '/includes/deprecated.php' ); // Deprecated functions.
 
 /**
