@@ -70,6 +70,11 @@ function pmprolpv_allow_free_views_for_post( $post ) {
 		return false;
 	}
 
+	// If no levels' view limits apply to the user (e.g. all of their levels are pending approval), don't allow free views.
+	if ( empty( pmprolpv_get_user_level_ids() ) ) {
+		return false;
+	}
+
 	/**
 	 * Filter whether LPV should allow free views for a given post.
 	 *

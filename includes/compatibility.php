@@ -3,8 +3,8 @@
  * Compatibility with other Add Ons that restrict access.
  *
  * LPV's access filter runs after other plugins' access filters so that it can grant free views.
- * Add Ons that restrict access on purpose (approvals, purchases, drip schedules) opt users or posts
- * out of free views here, so access is decided exactly as it would be without LPV.
+ * Add Ons that restrict access on purpose (approvals, email confirmation, purchases, drip schedules)
+ * opt users or posts out of free views here, so access is decided as it would be without LPV.
  *
  * The function_exists() checks run when a post is checked, not when this file loads,
  * because LPV loads before these Add Ons.
@@ -43,28 +43,36 @@ function pmprolpv_approvals_user_level_ids( $user_level_ids, $user_id ) {
 add_filter( 'pmprolpv_user_level_ids', 'pmprolpv_approvals_user_level_ids', 10, 2 );
 
 /**
- * Don't allow free views for members whose levels are all pending approval or denied in the Approvals Add On.
- *
- * Access is then decided as it would be without LPV, so these members see the Approvals no-access message.
+ * Don't use view limits from levels that require email confirmation for members who haven't confirmed
+ * their email address in the Email Confirmation Add On.
  *
  * @since TBD
  *
- * @param bool    $allow_free_views True if LPV should allow free views for this post.
- * @param WP_Post $post             The post being checked.
- * @return bool
+ * @param array $user_level_ids Level IDs whose view limits apply to the user.
+ * @param int   $user_id        The ID of the user.
+ * @return array
  */
-function pmprolpv_approvals_allow_free_views( $allow_free_views, $post ) {
-	if ( ! $allow_free_views || ! class_exists( 'PMPro_Approvals' ) || ! is_user_logged_in() ) {
-		return $allow_free_views;
+function pmprolpv_email_confirmation_user_level_ids( $user_level_ids, $user_id ) {
+	if ( ! function_exists( 'pmproec_isEmailConfirmationLevel' ) || empty( $user_id ) ) {
+		return $user_level_ids;
 	}
 
-	if ( empty( pmprolpv_get_user_level_ids() ) ) {
-		return false;
+	// Same check the Email Confirmation Add On uses: an empty key or 'validated' means confirmed.
+	$validation_key = get_user_meta( $user_id, 'pmpro_email_confirmation_key', true );
+	if ( empty( $validation_key ) || 'validated' === $validation_key ) {
+		return $user_level_ids;
 	}
 
-	return $allow_free_views;
+	$confirmed_level_ids = array();
+	foreach ( $user_level_ids as $level_id ) {
+		if ( empty( $level_id ) || ! pmproec_isEmailConfirmationLevel( $level_id ) ) {
+			$confirmed_level_ids[] = $level_id;
+		}
+	}
+
+	return $confirmed_level_ids;
 }
-add_filter( 'pmprolpv_has_membership_access', 'pmprolpv_approvals_allow_free_views', 10, 2 );
+add_filter( 'pmprolpv_user_level_ids', 'pmprolpv_email_confirmation_user_level_ids', 10, 2 );
 
 /**
  * Don't allow free views of posts sold individually with the Addon Packages Add On.
