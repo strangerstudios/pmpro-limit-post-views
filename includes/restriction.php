@@ -121,9 +121,8 @@ function pmprolpv_get_restriction_js() {
 	    }
 	}
 
-	// Get all of the user's current membership level IDs.
-	$user_levels    = pmpro_getMembershipLevelsForUser();
-	$user_level_ids = empty( $user_levels ) ? array( 0 ) : wp_list_pluck( $user_levels, 'ID' );
+	// Get the IDs of the levels whose view limits apply to the user.
+	$user_level_ids = pmprolpv_get_user_level_ids();
 
 	// Get the maximum remaining views for the user's membership levels.
 	$views_remaining = 0;

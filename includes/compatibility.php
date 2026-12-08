@@ -1,10 +1,10 @@
 <?php
 /**
- * Compatibility with other Add Ons that restrict access to individual posts.
+ * Compatibility with other Add Ons that restrict access.
  *
  * LPV's access filter runs after other plugins' access filters so that it can grant free views.
- * Add Ons that restrict specific posts for reasons other than membership level (purchases, drip schedules)
- * opt those posts out of free views here, so access to them is decided exactly as it would be without LPV.
+ * Add Ons that restrict access on purpose (approvals, purchases, drip schedules) opt users or posts
+ * out of free views here, so access is decided exactly as it would be without LPV.
  *
  * The function_exists() checks run when a post is checked, not when this file loads,
  * because LPV loads before these Add Ons.
@@ -16,6 +16,55 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+/**
+ * Don't use view limits from levels a member is pending approval for, or was denied for, in the Approvals Add On.
+ *
+ * @since TBD
+ *
+ * @param array $user_level_ids Level IDs whose view limits apply to the user.
+ * @param int   $user_id        The ID of the user.
+ * @return array
+ */
+function pmprolpv_approvals_user_level_ids( $user_level_ids, $user_id ) {
+	if ( ! class_exists( 'PMPro_Approvals' ) || empty( $user_id ) ) {
+		return $user_level_ids;
+	}
+
+	$approved_level_ids = array();
+	foreach ( $user_level_ids as $level_id ) {
+		if ( empty( $level_id ) || ! PMPro_Approvals::requiresApproval( $level_id ) || PMPro_Approvals::isApproved( $user_id, $level_id ) ) {
+			$approved_level_ids[] = $level_id;
+		}
+	}
+
+	return $approved_level_ids;
+}
+add_filter( 'pmprolpv_user_level_ids', 'pmprolpv_approvals_user_level_ids', 10, 2 );
+
+/**
+ * Don't allow free views for members whose levels are all pending approval or denied in the Approvals Add On.
+ *
+ * Access is then decided as it would be without LPV, so these members see the Approvals no-access message.
+ *
+ * @since TBD
+ *
+ * @param bool    $allow_free_views True if LPV should allow free views for this post.
+ * @param WP_Post $post             The post being checked.
+ * @return bool
+ */
+function pmprolpv_approvals_allow_free_views( $allow_free_views, $post ) {
+	if ( ! $allow_free_views || ! class_exists( 'PMPro_Approvals' ) || ! is_user_logged_in() ) {
+		return $allow_free_views;
+	}
+
+	if ( empty( pmprolpv_get_user_level_ids() ) ) {
+		return false;
+	}
+
+	return $allow_free_views;
+}
+add_filter( 'pmprolpv_has_membership_access', 'pmprolpv_approvals_allow_free_views', 10, 2 );
 
 /**
  * Don't allow free views of posts sold individually with the Addon Packages Add On.
