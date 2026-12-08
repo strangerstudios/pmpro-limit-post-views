@@ -15,8 +15,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @return bool $has_access True if the user has access to the post.
  */
 function pmprolpv_has_membership_access_filter( $has_access, $post, $user = null ) {
-	// Free views are tracked in the visitor's browser, so they only apply when checking the current user.
-	// Don't grant them when checking another user (e.g. the REST API, Member RSS, or cron).
+	// Free views are tracked in the visitor's browser, so don't grant them when checking another user (e.g. REST API,
+	// Member RSS). Checks with no user passed are treated as the current visitor, including logged-out contexts like cron.
 	// If no user is passed (e.g. this function was called directly), check the current user.
 	if ( null === $user ) {
 		$user_id = get_current_user_id();
