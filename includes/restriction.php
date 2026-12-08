@@ -9,20 +9,36 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @since 1.0
  *
- * @param bool $has_access Whether the user has access to the post.
- * @param WP_Post $post    The post being checked.
+ * @param bool    $has_access Whether the user has access to the post.
+ * @param WP_Post $post       The post being checked.
+ * @param WP_User $user       The user being checked.
  * @return bool $has_access True if the user has access to the post.
  */
-function pmprolpv_has_membership_access_filter( $has_access, $post ) {
+function pmprolpv_has_membership_access_filter( $has_access, $post, $user = null ) {
+	// Free views are tracked in the visitor's browser, so they only apply when checking the current user.
+	// Don't grant them when checking another user (e.g. the REST API, Member RSS, or cron).
+	// If no user is passed (e.g. this function was called directly), check the current user.
+	if ( null === $user ) {
+		$user_id = get_current_user_id();
+	} elseif ( is_object( $user ) && isset( $user->ID ) ) {
+		$user_id = (int) $user->ID;
+	} else {
+		// The user couldn't be found (e.g. an invalid user ID was checked).
+		return $has_access;
+	}
+	if ( get_current_user_id() !== $user_id ) {
+		return $has_access;
+	}
+
 	// Check if we want to allow free views for this post type.
-	if ( ! pmprolpv_allow_free_views_for_post( $post ) ) {
+	if ( ! pmprolpv_allow_free_views_for_post( $post, $user_id ) ) {
 		return $has_access;
 	}
 	return true;
 }
 // Run late, after other plugins' access filters. Otherwise a plugin that re-checks levels (e.g. the Approvals Add On)
 // can revoke the free view LPV grants. Use the pmprolpv_has_membership_access filter to opt posts out of free views.
-add_filter( 'pmpro_has_membership_access_filter', 'pmprolpv_has_membership_access_filter', 99, 2 );
+add_filter( 'pmpro_has_membership_access_filter', 'pmprolpv_has_membership_access_filter', 99, 3 );
 
 /**
  * Enqueue frontend script to restrict content when needed.

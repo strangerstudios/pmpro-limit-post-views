@@ -49,10 +49,13 @@ function pmprolpv_get_user_level_ids( $user_id = null ) {
 /**
  * Check if we want to allow free views for a given post.
  *
- * @param WP_POST $post The post to check.
+ * @since TBD Added the $user_id parameter.
+ *
+ * @param WP_POST  $post    The post to check.
+ * @param int|null $user_id The ID of the user. Defaults to the current user.
  * @return bool True if we want to allow free views for this post type, false otherwise.
  */
-function pmprolpv_allow_free_views_for_post( $post ) {
+function pmprolpv_allow_free_views_for_post( $post, $user_id = null ) {
 	// If $post is not a WP_Post object, return false.
 	if ( ! is_a( $post, 'WP_Post' ) ) {
 		return false;
@@ -71,7 +74,7 @@ function pmprolpv_allow_free_views_for_post( $post ) {
 	}
 
 	// If no levels' view limits apply to the user (e.g. all of their levels are pending approval), don't allow free views.
-	if ( empty( pmprolpv_get_user_level_ids() ) ) {
+	if ( empty( pmprolpv_get_user_level_ids( $user_id ) ) ) {
 		return false;
 	}
 
